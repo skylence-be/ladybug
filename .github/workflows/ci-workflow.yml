@@ -1,61 +1,7 @@
 name: CI Workflow
 
 on:
-  schedule:
-    # GitHub schedules use UTC.
-    - cron: '0 3 * * *'
-  pull_request:
-    branches:
-      - main
-  push:
-    branches:
-      - main
   workflow_dispatch:
-    inputs:
-      platform:
-        description: 'Platform to run minimal test on'
-        required: false
-        default: linux
-        type: choice
-        options:
-          - linux
-          - macos
-          - windows
-
-      auto_checkpoint:
-        description: 'Database config - auto checkpoint'
-        required: false
-        default: true
-        type: boolean
-
-      buffer_pool_size:
-        description: 'Database config - buffer pool size'
-        required: false
-        type: number
-
-      max_num_threads:
-        description: 'Database config - max number of threads'
-        required: false
-        default: 2
-        type: number
-
-      enable_compression:
-        description: 'Database config - enable compression'
-        required: false
-        default: true
-        type: boolean
-
-      checkpoint_threshold:
-        description: 'Database config - checkpoint threshold'
-        required: false
-        default: 16777216
-        type: number
-
-      force_checkpoint_on_close:
-        description: "Database config - force checkpoint on close"
-        required: false
-        default: true
-        type: boolean
 env:
   RUNTIME_CHECKS: 1
   USE_EXISTING_BINARY_DATASET: 1

@@ -1,29 +1,7 @@
 name: Build Java Lib
 on:
   workflow_dispatch:
-    inputs:
-      precompiledRunId:
-        description: "Run ID of the precompiled-bin job whose artifacts should be used"
-        required: true
-        type: string
-      linuxBuilderImage:
-        description: "Ubuntu 22.04 image with GCC 13 for Linux builds"
-        required: false
-        default: "ghcr.io/ladybugdb/ubuntu-22.04-gcc13:latest"
-        type: string
   workflow_call:
-    inputs:
-      isNightly:
-        type: boolean
-        required: true
-        default: false
-      precompiledRunId:
-        type: string
-        required: true
-      linuxBuilderImage:
-        type: string
-        required: false
-        default: "ghcr.io/ladybugdb/ubuntu-22.04-gcc13:latest"
 env:
   PIP_BREAK_SYSTEM_PACKAGES: 1
 

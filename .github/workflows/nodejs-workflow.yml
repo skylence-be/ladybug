@@ -2,51 +2,7 @@ name: Build Node.js Module
 
 on:
   workflow_dispatch:
-    inputs:
-      precompiledRunId:
-        description: "Run ID of the precompiled-bin job whose artifacts should be used"
-        required: true
-        type: string
-      nodeVersion:
-        description: "Node.js version used to build/test this workflow"
-        required: false
-        default: "22"
-        type: string
-      linuxBuilderImage:
-        description: "Ubuntu 22.04 image with GCC 13 for Linux builds"
-        required: false
-        default: "ghcr.io/ladybugdb/ubuntu-22.04-gcc13:latest"
-        type: string
-      useBuiltExtensions:
-        description: "Use the lbug-extensions artifact from this workflow run for Node.js tests"
-        required: false
-        default: false
-        type: boolean
   workflow_call:
-    inputs:
-      isNightly:
-        type: boolean
-        required: true
-        default: false
-      precompiledRunId:
-        type: string
-        required: true
-      nodeVersion:
-        type: string
-        required: false
-        default: "22"
-      artifactSuffix:
-        type: string
-        required: false
-        default: ""
-      linuxBuilderImage:
-        type: string
-        required: false
-        default: "ghcr.io/ladybugdb/ubuntu-22.04-gcc13:latest"
-      useBuiltExtensions:
-        type: boolean
-        required: false
-        default: false
 
 jobs:
   build-nodejs:

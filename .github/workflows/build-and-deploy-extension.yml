@@ -1,21 +1,8 @@
 name: Build and Deploy Extensions
 
-on: 
+on:
   workflow_dispatch:
-    inputs:
-      isNightly:
-        description: 'Is this a nightly build?'
-        type: boolean
-        required: true
-        default: false
-
   workflow_call:
-    inputs:
-      isNightly:
-        type: boolean
-        description: 'Is this a nightly build?'
-        required: true
-        default: false
 
 jobs:
   build-extensions:

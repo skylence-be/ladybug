@@ -1,28 +1,6 @@
 name: LSQB Benchmark
 on:
-  schedule:
-    - cron: "0 5 * * *"
-
   workflow_dispatch:
-    inputs:
-      scale_factor:
-        description: 'Scale factor'
-        required: true
-        default: "1"
-        type: choice
-        options:
-          - "0.1"
-          - "0.3"
-          - "1"
-          - "3"
-          - "10"
-          - "30"
-          - "100"
-      timeout:
-        description: 'Timeout in milliseconds'
-        required: true
-        default: 60000
-        type: number
 
 jobs:
   benchmark:

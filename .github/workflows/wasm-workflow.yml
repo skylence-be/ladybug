@@ -3,11 +3,6 @@ name: Build WebAssembly module
 on:
   workflow_dispatch:
   workflow_call:
-    inputs:
-      isNightly:
-        type: boolean
-        required: true
-        default: false
 
 jobs:
   build-and-test-wasm:

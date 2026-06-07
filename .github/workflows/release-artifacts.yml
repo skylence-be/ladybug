@@ -1,18 +1,7 @@
 name: Release
 
 on:
-  release:
-    types: [created]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Tag/Release to upload to'
-        required: true
-        type: string
-      run_id:
-        description: 'Run ID of the precompiled-bin workflow to download artifacts from'
-        required: true
-        type: string
 
 jobs:
   release:

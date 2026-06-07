@@ -2,20 +2,7 @@ name: Build Python Wheels
 
 on:
   workflow_dispatch:
-    inputs:
-      precompiledRunId:
-        description: "Run ID of the precompiled-bin job whose artifacts should be used"
-        required: true
-        type: string
   workflow_call:
-    inputs:
-      isNightly:
-        type: boolean
-        required: true
-        default: false
-      precompiledRunId:
-        type: string
-        required: true
 
 jobs:
   package-python-sdist:

@@ -2,21 +2,7 @@ name: Build Precompiled Binaries
 
 on:
   workflow_dispatch:
-    inputs:
-      source_ref:
-        description: 'Git ref of ladybug source to build (tag/branch/sha). Empty = this workflow ref.'
-        required: false
-        default: ''
   workflow_call:
-    inputs:
-      isNightly:
-        type: boolean
-        required: true
-        default: false
-      source_ref:
-        type: string
-        required: false
-        default: ''
 
 env:
   PIP_BREAK_SYSTEM_PACKAGES: 1
