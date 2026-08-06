@@ -53,11 +53,17 @@ jobs:
           - os: macos-15-intel
             arch: x86_64
           # macOS Apple Silicon (arm64). Produces shared + static + CLI.
+          # self_hosted: true routes this leg to our own Mini (see runs-on
+          # below) instead of GitHub's hosted macos-latest pool — added
+          # 2026-08-06 after repeated GitHub Actions incidents starved the
+          # hosted arm64 mac queue for this hotfix branch. Hotfix-branch-only;
+          # not present upstream.
           - os: macos-latest
             arch: arm64
+            self_hosted: true
           # Windows x86_64. Produces shared + static + CLI.
           - os: windows-latest
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.self_hosted && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.os }}
     container: ${{ matrix.container }}
     steps:
       - uses: actions/checkout@v4
