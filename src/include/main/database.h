@@ -205,7 +205,6 @@ private:
 private:
     std::string databasePath;
     std::unique_ptr<DBConfig> dbConfig;
-    std::unique_ptr<DatabaseOpenRegistration> samePathOpenRegistration;
     std::unique_ptr<common::VirtualFileSystem> vfs;
     std::unique_ptr<storage::BufferManager> bufferManager;
     std::unique_ptr<storage::MemoryManager> memoryManager;
@@ -213,6 +212,12 @@ private:
     std::unique_ptr<catalog::Catalog> catalog;
     std::unique_ptr<storage::StorageManager> storageManager;
     std::unique_ptr<transaction::TransactionManager> transactionManager;
+    // Must occupy the slot of the removed lockFile member: official 0.17.0 extension dylibs
+    // (INSTALL/LOAD EXTENSION) are compiled against the stock layout of this class and read
+    // members like `catalog` at fixed offsets, so no member above may shift. Destroying the
+    // registration here still releases the path only after checkpoint-on-close, which runs in
+    // ~Database's body before any member is destroyed.
+    std::unique_ptr<DatabaseOpenRegistration> samePathOpenRegistration;
     std::unique_ptr<DatabaseManager> databaseManager;
     std::unique_ptr<extension::ExtensionManager> extensionManager;
     QueryIDGenerator queryIDGenerator;
