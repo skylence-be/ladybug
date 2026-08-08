@@ -125,6 +125,7 @@ set(INSTALL_CMAKE_DIR
 
 option(ENABLE_ADDRESS_SANITIZER "Enable address sanitizer." FALSE)
 option(ENABLE_THREAD_SANITIZER "Enable thread sanitizer." FALSE)
+option(BUILD_FUZZERS "Build libFuzzer targets (requires a clang that ships the libFuzzer runtime)." FALSE)
 option(ENABLE_UBSAN "Enable undefined behavior sanitizer." FALSE)
 option(ENABLE_RUNTIME_CHECKS "Enable runtime coherency checks (e.g. asserts)" FALSE)
 option(ENABLE_LTO "Enable Link-Time Optimization" FALSE)
@@ -513,6 +514,9 @@ endif ()
 
 if(BUILD_LBUG OR BUILD_SHELL OR BUILD_JAVA OR BUILD_NODEJS OR BUILD_PYTHON OR BUILD_BENCHMARK OR BUILD_WAL_DUMP OR BUILD_WASM)
     add_subdirectory(tools)
+endif ()
+if(${BUILD_FUZZERS})
+    add_subdirectory(fuzz)
 endif ()
 
 if (${BUILD_EXAMPLES})
