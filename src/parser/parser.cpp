@@ -32,22 +32,31 @@ std::vector<std::shared_ptr<Statement>> Parser::parseQuery(std::string_view quer
     }
     // LCOV_EXCL_STOP
 
-    auto inputStream = ANTLRInputStream(queryStr);
-    auto parserErrorListener = ParserErrorListener();
+    // ANTLR raises its own exception types (e.g. IllegalArgumentException on invalid UTF-8 from
+    // ANTLRInputStream). Those are antlr4::RuntimeException, not lbug::common::Exception, so
+    // without this boundary they escape parseQuery and reach std::terminate in any caller that
+    // catches only the documented lbug exception hierarchy. Convert them to ParserException.
+    try {
+        auto inputStream = ANTLRInputStream(queryStr);
+        auto parserErrorListener = ParserErrorListener();
 
-    auto cypherLexer = CypherLexer(&inputStream);
-    cypherLexer.removeErrorListeners();
-    cypherLexer.addErrorListener(&parserErrorListener);
-    auto tokens = CommonTokenStream(&cypherLexer);
-    tokens.fill();
+        auto cypherLexer = CypherLexer(&inputStream);
+        cypherLexer.removeErrorListeners();
+        cypherLexer.addErrorListener(&parserErrorListener);
+        auto tokens = CommonTokenStream(&cypherLexer);
+        tokens.fill();
 
-    auto lbugCypherParser = LbugCypherParser(&tokens);
-    lbugCypherParser.removeErrorListeners();
-    lbugCypherParser.addErrorListener(&parserErrorListener);
-    lbugCypherParser.setErrorHandler(std::make_shared<ParserErrorStrategy>());
+        auto lbugCypherParser = LbugCypherParser(&tokens);
+        lbugCypherParser.removeErrorListeners();
+        lbugCypherParser.addErrorListener(&parserErrorListener);
+        lbugCypherParser.setErrorHandler(std::make_shared<ParserErrorStrategy>());
 
-    Transformer transformer(*lbugCypherParser.iC_Statements(), std::move(transformerExtensions));
-    return transformer.transform();
+        Transformer transformer(*lbugCypherParser.iC_Statements(),
+            std::move(transformerExtensions));
+        return transformer.transform();
+    } catch (const antlr4::RuntimeException& e) {
+        throw common::ParserException(e.what());
+    }
 }
 
 } // namespace parser
