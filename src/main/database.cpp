@@ -15,7 +15,12 @@
 #include <unistd.h>
 #endif
 
+#include <filesystem>
+#include <mutex>
+#include <unordered_set>
+
 #include "common/exception/exception.h"
+#include "common/exception/io.h"
 #include "common/file_system/virtual_file_system.h"
 #include "main/db_config.h"
 #include "processor/processor.h"
@@ -31,6 +36,56 @@ using namespace lbug::transaction;
 
 namespace lbug {
 namespace main {
+
+// POSIX record locks cannot refuse a second read-write open of the same path from the SAME
+// process: the lock owner is the process, so the second open's lock request simply succeeds,
+// and two same-path writers then interleave WAL records until the WAL asserts. Refuse at open
+// time instead. Read-only Databases beside one same-path writer stay unrestricted: that is a
+// supported shape (connection pools reading beside a live writer).
+struct DatabaseOpenRegistration {
+    explicit DatabaseOpenRegistration(std::string path);
+    ~DatabaseOpenRegistration();
+
+    std::string canonicalPath;
+};
+
+static std::mutex& openWritePathsMutex() {
+    static std::mutex mtx;
+    return mtx;
+}
+
+static std::unordered_set<std::string>& openWritePaths() {
+    static std::unordered_set<std::string> paths;
+    return paths;
+}
+
+static std::string canonicalizeDBPath(const std::string& path) {
+    std::error_code errorCode;
+    auto canonical = std::filesystem::weakly_canonical(path, errorCode);
+    if (errorCode) {
+        return path;
+    }
+    return canonical.string();
+}
+
+DatabaseOpenRegistration::DatabaseOpenRegistration(std::string path)
+    : canonicalPath{std::move(path)} {
+    std::lock_guard lck{openWritePathsMutex()};
+    if (!openWritePaths().insert(canonicalPath).second) {
+        throw IOException("Could not open database: a read-write Database is already open on "
+                          "this path in the current process: " +
+                          canonicalPath +
+                          ". Only one read-write Database per path is allowed at a time; open "
+                          "additional same-path Databases read-only (SystemConfig::readOnly).\n"
+                          "See the docs: https://docs.ladybugdb.com/concurrency for more "
+                          "information.");
+    }
+}
+
+DatabaseOpenRegistration::~DatabaseOpenRegistration() {
+    std::lock_guard lck{openWritePathsMutex()};
+    openWritePaths().erase(canonicalPath);
+}
 
 SystemConfig::SystemConfig(uint64_t bufferPoolSize_, uint64_t maxNumThreads, bool enableCompression,
     bool readOnly, uint64_t maxDBSize, bool autoCheckpoint, uint64_t checkpointThreshold,
@@ -113,6 +168,10 @@ void Database::initMembers(std::string_view dbPath, construct_bm_func_t initBmFu
     }
     vfs = std::make_unique<VirtualFileSystem>(databasePath);
     validatePathInReadOnly();
+    if (!dbConfig->readOnly && !DBConfig::isDBPathInMemory(databasePath)) {
+        samePathOpenRegistration =
+            std::make_unique<DatabaseOpenRegistration>(canonicalizeDBPath(databasePath));
+    }
 
     bufferManager = initBmFunc(*this);
     memoryManager = std::make_unique<MemoryManager>(bufferManager.get(), vfs.get());
