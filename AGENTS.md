@@ -76,6 +76,17 @@ make rusttest         # Rust tests
 make wasmtest         # WASM tests
 ```
 
+### Tests: TIA first (local dev loop)
+
+Run `scripts/tia.py` instead of a full `make test-build-release` + all suites
+for local iteration: it maps the git diff to the affected gtest targets,
+builds only those, and runs them (with an e2e `--gtest_filter` when only
+`.test` files changed). Selection never silently under-selects: structural
+changes (CMakeLists, Makefile, cmake/, third_party/), engine-core `src/`
+changes, and unmapped paths all fall back to the full suite. `--dry-run`
+prints the plan; `--full` is the escape hatch; the full-suite CI gate remains
+the merge authority. Ported from binary-skyline's scripts/tia.py.
+
 ## Code Style
 
 ### Formatting
