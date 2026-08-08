@@ -51,7 +51,8 @@ struct LBUG_API SystemConfig {
      * @param readOnly If true, the database is opened read-only. No write transaction is
      * allowed on the `Database` object. Multiple read-only `Database` objects can be created with
      * the same database path. If false, the database is opened read-write. Under this mode,
-     * there must not be multiple `Database` objects created with the same database path.
+     * there must not be multiple `Database` objects created with the same database path. Within
+     * a process this is enforced: the second read-write open of the same path throws.
      * @param maxDBSize The maximum size of the database in bytes. Note that this is introduced
      * temporarily for now to get around with the default 8TB mmap address space limit some
      * environment. This will be removed once we implemente a better solution later. The value is
@@ -104,6 +105,10 @@ struct LBUG_API SystemConfig {
 /**
  * @brief Database class is the main class of Lbug. It manages all database components.
  */
+// RAII record of a Database's process-local read-write claim on its (canonicalized) database
+// path; defined in database.cpp. Destroying it releases the path for the next read-write open.
+struct DatabaseOpenRegistration;
+
 class Database {
     friend class EmbeddedShell;
     friend class ClientContext;
@@ -195,6 +200,7 @@ private:
 private:
     std::string databasePath;
     std::unique_ptr<DBConfig> dbConfig;
+    std::unique_ptr<DatabaseOpenRegistration> samePathOpenRegistration;
     std::unique_ptr<common::VirtualFileSystem> vfs;
     std::unique_ptr<storage::BufferManager> bufferManager;
     std::unique_ptr<storage::MemoryManager> memoryManager;
@@ -202,7 +208,6 @@ private:
     std::unique_ptr<catalog::Catalog> catalog;
     std::unique_ptr<storage::StorageManager> storageManager;
     std::unique_ptr<transaction::TransactionManager> transactionManager;
-    std::unique_ptr<common::FileInfo> lockFile;
     std::unique_ptr<DatabaseManager> databaseManager;
     std::unique_ptr<extension::ExtensionManager> extensionManager;
     QueryIDGenerator queryIDGenerator;
