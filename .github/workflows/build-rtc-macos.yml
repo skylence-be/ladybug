@@ -1,0 +1,57 @@
+name: Build rtc prebuilt (macOS arm64)
+
+# Builds the RUNTIME_CHECKS (rtc) engine variant on a GitHub-hosted macOS
+# arm64 runner and uploads liblbug.a + headers as an artifact. Dispatched by
+# hand to fold the fork's S-tier hardening line (v0.17.0-skylence.1) into the
+# skybox daemon's engine. Mirrors the macOS leg of precompiled-bin-workflow.yml
+# but adds RUNTIME_CHECKS=1 to the make invocation.
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "ladybug ref (tag/branch/sha) to build the rtc engine from"
+        required: true
+        type: string
+
+env:
+  PIP_BREAK_SYSTEM_PACKAGES: 1
+
+jobs:
+  build:
+    runs-on: macos-latest
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      MACOSX_DEPLOYMENT_TARGET: "13.3"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+
+      - name: Install build deps
+        run: |
+          brew install ninja ccache || true
+          python3 -m pip install uv || true
+
+      - name: Build (RUNTIME_CHECKS=1)
+        run: make GEN=Ninja RUNTIME_CHECKS=1
+
+      - name: Install
+        run: make install
+
+      - name: Collect prebuilt (lib/)
+        run: |
+          mkdir -p prebuilt/lib
+          cp install/include/lbug.h prebuilt/lib/
+          cp install/include/lbug.hpp prebuilt/lib/
+          cp -L install/lib*/liblbug.a prebuilt/lib/
+          echo "=== collected ==="
+          ls -lh prebuilt/lib/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lbug-rtc-macos-arm64
+          path: prebuilt/
+          retention-days: 7
