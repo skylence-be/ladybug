@@ -39,3 +39,13 @@ char* convertToOwnedCString(const std::string& str);
         setLastCAPIErrorMessage("unknown C++ exception in lbug C API");                            \
         return err_ret;                                                                            \
     }
+// Void-returning variant of the exception floor: swallows the exception after
+// recording it, since there is no error value to return.
+#define LBUG_C_API_GUARD_END_VOID                                                                  \
+    }                                                                                              \
+    catch (const std::exception& e) {                                                              \
+        setLastCAPIErrorMessage(e.what());                                                         \
+    }                                                                                              \
+    catch (...) {                                                                                  \
+        setLastCAPIErrorMessage("unknown C++ exception in lbug C API");                            \
+    }
