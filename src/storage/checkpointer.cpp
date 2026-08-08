@@ -1,6 +1,9 @@
 #include "storage/checkpointer.h"
 
+#include <iostream>
+
 #include "catalog/catalog.h"
+#include "common/exception/runtime.h"
 #include "common/file_system/file_system.h"
 #include "common/file_system/virtual_file_system.h"
 #include "common/serializer/buffered_file.h"
@@ -16,6 +19,7 @@
 #include "storage/storage_version_info.h"
 #include "storage/wal/local_wal.h"
 #include "transaction/transaction.h"
+#include <format>
 
 namespace lbug {
 namespace storage {
@@ -96,17 +100,40 @@ PageRange Checkpointer::serializeMetadata(const catalog::Catalog& catalog,
     return allocatedPages;
 }
 
+static void applyStorageVersionUpgradeCeremony(const main::ClientContext& clientContext,
+    storage_version_t oldStorageVersion, storage_version_t newStorageVersion) {
+    if (oldStorageVersion == newStorageVersion) {
+        return;
+    }
+    if (!clientContext.getDBConfig()->allowStorageVersionUpgrade) {
+        throw common::RuntimeException(std::format(
+            "Checkpoint would upgrade the database storage version from {} to {}, after which "
+            "older Lbug binaries can no longer open this database file, and "
+            "allow_storage_version_upgrade is false. Run CALL "
+            "allow_storage_version_upgrade=true; to allow the upgrade.",
+            oldStorageVersion, newStorageVersion));
+    }
+    std::cerr << "Warning: upgrading database storage version from " << oldStorageVersion << " to "
+              << newStorageVersion
+              << ". Older Lbug binaries will no longer be able to open this database file."
+              << std::endl;
+}
+
 void Checkpointer::writeCheckpoint() {
     if (isInMemory) {
         return;
     }
 
-    walRotated = mainStorageManager->getWAL().rotateForCheckpoint(&clientContext);
-
     auto databaseHeader = *mainStorageManager->getOrInitDatabaseHeader(clientContext);
     const auto oldStorageVersion = databaseHeader.storageVersion;
     databaseHeader.storageVersion = StorageVersionInfo::getStorageVersion();
     hasStorageVersionUpgrade = oldStorageVersion != databaseHeader.storageVersion;
+    // Refuse (or warn about) a storage-version upgrade before WAL rotation: an exception thrown
+    // after rotation would leave a frozen WAL that replays over a later checkpoint.
+    applyStorageVersionUpgradeCeremony(clientContext, oldStorageVersion,
+        databaseHeader.storageVersion);
+
+    walRotated = mainStorageManager->getWAL().rotateForCheckpoint(&clientContext);
     bool localHasStorageChanges = checkpointStorage();
     serializeCatalogAndMetadata(databaseHeader, localHasStorageChanges);
     databaseHeader.dataFileNumPages = mainStorageManager->getDataFH()->getNumPages();
@@ -128,12 +155,16 @@ void Checkpointer::beginCheckpoint(common::transaction_t snapshotTimestamp) {
 
     snapshotTS = snapshotTimestamp;
 
-    walRotated = mainStorageManager->getWAL().rotateForCheckpoint(&clientContext);
-
     checkpointHeader = *mainStorageManager->getOrInitDatabaseHeader(clientContext);
     const auto oldStorageVersion = checkpointHeader.storageVersion;
     checkpointHeader.storageVersion = StorageVersionInfo::getStorageVersion();
     hasStorageVersionUpgrade = oldStorageVersion != checkpointHeader.storageVersion;
+    // Refuse (or warn about) a storage-version upgrade before WAL rotation: an exception thrown
+    // after rotation would leave a frozen WAL that replays over a later checkpoint.
+    applyStorageVersionUpgradeCeremony(clientContext, oldStorageVersion,
+        checkpointHeader.storageVersion);
+
+    walRotated = mainStorageManager->getWAL().rotateForCheckpoint(&clientContext);
 
     // Capture versions while the write gate is still held.
     catalogVersionAtCheckpoint = clientContext.getDatabase()->getCatalog()->getVersion();
