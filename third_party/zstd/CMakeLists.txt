@@ -10,6 +10,12 @@ endif()
 
 project(zstd CXX)
 
+# zstd's ASan workspace poisoning declares the __asan_* hooks without
+# extern "C"; compiled as C++ (this bundle) that mangles the symbols and the
+# link against the ASan runtime fails. The poisoning is an optional internal
+# hardening zstd offers, and it exposes this official opt-out.
+add_compile_definitions(ZSTD_ASAN_DONT_POISON_WORKSPACE)
+
 set(ZSTD_SOURCES
         common/entropy_common.cpp
         common/error_private.cpp
